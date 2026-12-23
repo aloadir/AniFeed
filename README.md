@@ -17,7 +17,7 @@ AniFeed searches [Nyaa](https://nyaa.si), saves each search as a series, and sho
 
 ## Install
 
-1. Build the `.deb` file as described below.
+1. Download the `.deb` file from the [**Releases** page](https://github.com/aloadir/AniFeed/releases/latest), or build it as described below.
 2. Open it on the iPad with Filza and tap Install.
 3. If the icon doesn't appear, respring.
 
@@ -78,3 +78,7 @@ short names and magnet links. They don't cover the screens, storage or network. 
 Season lists and covers come from the [MyAnimeList](https://myanimelist.net) API.
 The root certificates are [Mozilla's](https://wiki.mozilla.org/CA), taken from [certifi](https://github.com/certifi/python-certifi) (MPL 2.0).
 AniFeed isn't affiliated with Nyaa or MyAnimeList.
+
+## License
+
+AniFeed is released under the [MIT License](LICENSE). The root certificates keep their own license, listed above.
