@@ -80,7 +80,7 @@
     if (!self.tableView.editing || [self.tableView numberOfRowsInSection:0] != (NSInteger)[AFStore shared].series.count) [self.tableView reloadData];
 }
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; if (!e) [self changed]; }
-- (void)find { self.tabBarController.selectedIndex = 1; }
+- (void)find { AFSelectTab(AFTabSearch); }
 - (void)pull {
     [[AFStore shared] refreshAll:^(NSInteger failed) {
         [self.refreshControl endRefreshing];

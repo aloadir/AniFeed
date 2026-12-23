@@ -1,5 +1,6 @@
 #import "AFCore.h"
 #import "AFMal.h"
+#import "AFHistory.h"
 static int bad;
 #define EQ(a,b) do{NSString*_a=(a),*_b=(b);if(![_a isEqual:_b]){bad++;printf("FAIL line %d\n   got  %s\n   want %s\n",__LINE__,[_a UTF8String],[_b UTF8String]);}}while(0)
 #define OK(c) do{if(!(c)){bad++;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
@@ -138,5 +139,34 @@ int main(){@autoreleasepool{
  SN(@"K: Seven Stories",@"K Seven Stories");SN(@"Lucky\u2606Star",@"Lucky Star");SN(@"Season 2",@"Season");SN(@"Bocchi the Rock! 2nd Season",@"Bocchi the Rock");SN(@"!!!",@"");
  NSDate*dec=[NSDate dateWithTimeIntervalSince1970:1798038000];
  OK(AFFixedOffset(@"America/Sao_Paulo",-7200,3600,dec)==-10800);OK(AFFixedOffset(@"America/Sao_Paulo",-10800,0,dec)==-10800);OK(AFFixedOffset(@"America/New_York",-14400,3600,dec)==-14400);
+ // history: magnet links
+ NSString*H=@"0123456789abcdef0123456789abcdef01234567";
+ EQ(AFMagnetHash([@"magnet:?xt=urn:btih:" stringByAppendingString:[H uppercaseString]]),H);
+ EQ(AFMagnetHash([NSString stringWithFormat:@"magnet:?dn=a%%26b&XT=urn%%3Abtih%%3A%@&tr=x",H]),H);
+ EQ(AFMagnetHash(@"magnet:?xt=urn:btih:AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH"),H);     // the 32-letter form
+ OK(!AFMagnetHash(nil));OK(!AFMagnetHash(@""));OK(!AFMagnetHash(@"https://nyaa.si/view/1"));OK(!AFMagnetHash(@"magnet:?xt=urn:btih:123"));OK(!AFMagnetHash(@"magnet:?xt=urn:btih:z123456789abcdef0123456789abcdef01234567"));
+ EQ(AFMagnetName(@"magnet:?xt=urn:btih:1&dn=%5BG%5D+Fish%20-%2005.mkv"),@"[G] Fish - 05.mkv");
+ EQ(AFMagnetHash([(AFItem*)[AFItem itemWithDictionary:@{@"h":H,@"t":@"[G] A & B - 01"}] magnet]),H);EQ(AFMagnetName([(AFItem*)[AFItem itemWithDictionary:@{@"h":H,@"t":@"[G] A & B - 01"}] magnet]),@"[G] A & B - 01");
+ EQ(AFClock(0),@"0:00");EQ(AFClock(754.9),@"12:34");EQ(AFClock(3723),@"1:02:03");EQ(AFClock(-4),@"0:00");
+ // history: list and positions
+ NSString*hp=@"history-test.plist";[[NSFileManager defaultManager] removeFileAtPath:hp handler:nil];
+ AFHistory*hs=[[AFHistory alloc] initWithPath:hp];OK([hs list].count==0);OK(![hs opened:@"junk" title:@"x" at:dec]);
+ NSString*mg=[NSString stringWithFormat:@"magnet:?xt=urn:btih:%@&dn=Fish",H];
+ AFWatch*w=[hs opened:mg title:nil at:dec];EQ(w.title,@"Fish");OK(w.file==-1);OK(![w spotText:-1]);
+ [hs torrent:H title:@"Other" videos:3];EQ(w.title,@"Fish");OK(w.videos==3);
+ [hs torrent:H file:4 name:@"Fish 05.mkv"];OK(w.file==4);
+ [hs torrent:H file:4 position:754 length:1420];EQ([w spotText:4],@"Stopped at 12:34 of 23:40");OK([w resumeAt:4]==754);OK([[[w resumes] objectForKey:@4] doubleValue]==754);
+ [hs torrent:H file:4 position:NAN length:1420];[hs torrent:H file:4 position:5 length:NAN];[hs torrent:H file:4 position:5 length:0];OK([w resumeAt:4]==754);
+ [hs torrent:H file:5 position:1360 length:1420];EQ([w spotText:5],@"Watched");OK([w resumeAt:5]==0);     // only credits left
+ [hs torrent:H file:6 position:1340 length:1420];OK([w resumeAt:6]==1340);[hs torrent:H file:7 position:6 length:1420];OK([w resumeAt:7]==0);OK(![w spotText:7]);
+ [hs torrent:H file:8 position:6900 length:7200];EQ([w spotText:8],@"Watched");OK([w resumes].count==2);
+ for(int i=0;i<60;i++)[hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",i] title:[NSString stringWithFormat:@"T%d",i] at:dec];
+ OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T59");OK(![hs find:H]);
+ [hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",20] title:nil at:dec];OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T20");
+ [hs torrent:[[[hs list] objectAtIndex:0] infoHash] file:0 name:@"n"];[hs torrent:[[[hs list] objectAtIndex:0] infoHash] file:0 position:100 length:1000];[hs save];
+ AFHistory*h2=[[AFHistory alloc] initWithPath:hp];OK([h2 list].count==AFHistoryMax);EQ([[[h2 list] objectAtIndex:0] title],@"T20");EQ([[[h2 list] objectAtIndex:0] spotText:0],@"Stopped at 1:40 of 16:40");
+ [h2 remove:[[h2 list] objectAtIndex:0]];OK([h2 list].count==AFHistoryMax-1);[h2 clear];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
+ [@"not a list" writeToFile:hp atomically:YES];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
+ [@[@"x",@{@"hash":@"1"},@{@"hash":@5,@"title":@"",@"magnet":@"",@"name":@""}] writeToFile:hp atomically:YES];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
  printf(bad?"%d FAILED\n":"all passed\n",bad);
 }return bad!=0;}

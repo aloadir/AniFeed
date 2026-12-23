@@ -1,4 +1,5 @@
 #import "AFUI.h"
+#import "AFStream.h"
 
 static UIColor *RGB(int h) { return [UIColor colorWithRed:((h >> 16) & 255) / 255.0 green:((h >> 8) & 255) / 255.0 blue:(h & 255) / 255.0 alpha:1]; }
 
@@ -46,7 +47,8 @@ static UIImage *Plate(UIColor *c, CGFloat side, CGFloat radius) {
 // For bars created from here on; the screens are rebuilt after a change.
 void AFStyleBars(void) {
     BOOL dark = AFCurrentTheme() != AFThemeLight;
-    UINavigationBar *n = [UINavigationBar appearance];
+    // Only the app's own bars; the video player draws its own.
+    UINavigationBar *n = [UINavigationBar appearanceWhenContainedInInstancesOfClasses:@[ [UINavigationController class] ]];
     n.translucent = NO;
     n.barTintColor = AFBar(); n.tintColor = AFTint(); n.titleTextAttributes = @{ NSForegroundColorAttributeName: AFInk() };
     UITabBar *t = [UITabBar appearance];
@@ -157,12 +159,13 @@ void AFToastAction(NSString *text, NSString *button, void (^tap)(void)) {
     });
 }
 void AFToast(NSString *text) { AFToastAction(text, nil, nil); }
+UITabBarController *AFTabs(void) { return (UITabBarController *)[[UIApplication sharedApplication].delegate window].rootViewController; }
+void AFSelectTab(NSInteger tab) { AFTabs().selectedIndex = tab; }
 void AFSearchNyaa(NSString *text) {
-    UITabBarController *t = (UITabBarController *)[UIApplication sharedApplication].keyWindow.rootViewController;
-    if (![t isKindOfClass:[UITabBarController class]] || !text.length) return;
-    UINavigationController *n = t.viewControllers[1];
+    if (!text.length) return;
+    UINavigationController *n = AFTabs().viewControllers[AFTabSearch];
     [n popToRootViewControllerAnimated:NO];
-    t.selectedIndex = 1;
+    AFSelectTab(AFTabSearch);
     AFSearchController *s = (AFSearchController *)n.viewControllers.firstObject;
     if ([s isKindOfClass:[AFSearchController class]]) [s lookUp:text];
 }
@@ -175,6 +178,16 @@ void AFCopyMagnet(AFItem *item) {
     NSString *m = [item magnet];
     if (m) [UIPasteboard generalPasteboard].string = m;
     AFToast(m ? @"Magnet link copied" : @"This entry has no magnet link");
+}
+void AFPlay(AFItem *item) {
+    NSString *m = [item magnet], *bad = [item incompatibility];
+    if (!m) { AFToast(@"This entry has no magnet link"); return; }
+    if (!bad) { [[AFStream shared] open:m title:item.title]; return; }
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"The iPad 2 can't play %@", bad]
+        message:@"The title says this video is in that format. Look for an H.264 (x264) version in 1080p or less." preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Try anyway" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [[AFStream shared] open:m title:item.title]; }]];
+    AFPresent(AFTabs(), a);
 }
 void AFSheet(UIViewController *vc, UIView *anchor, NSString *title, NSArray *names, void (^pick)(NSInteger)) {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleActionSheet];
@@ -195,9 +208,9 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text) {
 
 #pragma mark - Result row
 
-static const CGFloat kPad = 16, kButton = 130;
+static const CGFloat kPad = 16, kButton = 92;
 
-@implementation AFItemCell { UILabel *_title, *_meta; UIButton *_copy; }
+@implementation AFItemCell { UILabel *_title, *_meta; UIButton *_play; }
 + (UIFont *)titleFont { return [UIFont systemFontOfSize:16]; }
 + (CGFloat)titleHeight:(AFItem *)i width:(CGFloat)w {
     CGFloat h = [i.title boundingRectWithSize:CGSizeMake(w - kPad * 3 - kButton, 200) options:NSStringDrawingUsesLineFragmentOrigin
@@ -211,17 +224,18 @@ static const CGFloat kPad = 16, kButton = 130;
         AFStyleCell(self);
         _title = [UILabel new]; _title.font = [AFItemCell titleFont]; _title.textColor = AFInk(); _title.numberOfLines = 3;
         _meta = [UILabel new];
-        _copy = [UIButton buttonWithType:UIButtonTypeSystem];
-        [_copy setTitle:@"Copy magnet" forState:UIControlStateNormal];
-        _copy.titleLabel.font = [UIFont boldSystemFontOfSize:15];
-        [_copy setTitleColor:AFTint() forState:UIControlStateNormal];
-        _copy.layer.borderWidth = 1; _copy.layer.borderColor = AFTint().CGColor; _copy.layer.cornerRadius = 8;
-        [_copy addTarget:self action:@selector(tapCopy) forControlEvents:UIControlEventTouchUpInside];
-        for (UIView *v in @[ _title, _meta, _copy ]) [self.contentView addSubview:v];
+        _play = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_play setTitle:@"Play" forState:UIControlStateNormal];
+        _play.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+        _play.layer.borderWidth = 1; _play.layer.cornerRadius = 8;
+        [_play addTarget:self action:@selector(tapPlay) forControlEvents:UIControlEventTouchUpInside];
+        for (UIView *v in @[ _title, _meta, _play ]) [self.contentView addSubview:v];
+        [self addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)]];
     }
     return self;
 }
-- (void)tapCopy { if (self.onCopy) self.onCopy(); }
+- (void)tapPlay { if (self.onPlay) self.onPlay(); }
+- (void)held:(UILongPressGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan && self.onCopy) self.onCopy(); }
 - (void)show:(AFItem *)i isNew:(BOOL)isNew {
     _title.text = i.title;
     NSMutableAttributedString *m = [NSMutableAttributedString new];
@@ -236,6 +250,8 @@ static const CGFloat kPad = 16, kButton = 130;
     put(AFDateText(i.date), AFSoft(), NO);
     NSString *bad = [i incompatibility];
     if (bad) put([NSString stringWithFormat:@"    %@", bad], AFOrange(), YES);
+    [_play setTitleColor:bad ? AFSoft() : AFTint() forState:UIControlStateNormal];       // gray: the iPad 2 probably can't play it
+    _play.layer.borderColor = bad ? AFLine().CGColor : AFTint().CGColor;
     _meta.attributedText = m;
     self.backgroundColor = isNew ? AFNewRow() : AFCurrentTheme() == AFThemeLight ? [UIColor whiteColor] : AFCard();
 }
@@ -246,7 +262,7 @@ static const CGFloat kPad = 16, kButton = 130;
     CGSize t = [_title sizeThatFits:CGSizeMake(tw, 200)];
     _title.frame = CGRectMake(kPad, 12, tw, ceil(t.height));
     _meta.frame = CGRectMake(kPad, h - 12 - 19, tw, 19);
-    _copy.frame = CGRectMake(w - kPad - kButton, floor((h - 44) / 2), kButton, 44);
+    _play.frame = CGRectMake(w - kPad - kButton, floor((h - 44) / 2), kButton, 44);
 }
 @end
 

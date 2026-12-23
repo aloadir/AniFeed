@@ -1,5 +1,7 @@
 #import "AFUI.h"
 
+enum { SecTheme, SecCheck, SecMal, SecStream, SecConnection, SecAbout, SecCount };
+
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings"; return self; }
 - (void)viewDidLoad {
@@ -71,35 +73,37 @@
         }];
     }];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 5; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 3 : s == 3 ? (_report ? (_busy ? 3 : 4) : 2) : 1; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for episodes", @"MyAnimeList", @"Connection", @"About" ][s]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return SecCount; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == SecTheme ? 3 : s == SecConnection ? (_report ? (_busy ? 3 : 4) : 2) : 1; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for episodes", @"MyAnimeList", @"Stream", @"Connection", @"About" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks every series when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
               @"Create one at myanimelist.net/apiconfig. The season lists and covers come from MyAnimeList.",
+              @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
               @"If something doesn't load, run the test and copy the report. The report never includes your client ID.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
-    if (p.section == 3 && p.row == 2) return ceil([_report boundingRectWithSize:CGSizeMake(t.bounds.size.width - 48, 2000)
+    if (p.section == SecConnection && p.row == 2) return ceil([_report boundingRectWithSize:CGSizeMake(t.bounds.size.width - 48, 2000)
         options:NSStringDrawingUsesLineFragmentOrigin attributes:[self reportFont] context:nil].size.height) + 32;
     return 50;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     AFStyleCell(c);
-    if (p.section == 0) {
+    if (p.section == SecTheme) {
         c.textLabel.text = @[ @"Light", @"Dark gray", @"Black" ][p.row]; c.tintColor = AFTint();
         c.accessoryType = p.row == AFCurrentTheme() ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     }
-    else if (p.section == 1) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
-    else if (p.section == 2) {
+    else if (p.section == SecCheck) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
+    else if (p.section == SecMal) {
         NSString *k = [AFMalStore shared].clientID;
         c.textLabel.text = @"Client ID"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         c.detailTextLabel.text = !k ? @"Not set" : k.length > 8 ? [@"Ends in " stringByAppendingString:[k substringFromIndex:k.length - 4]] : @"Set";
     }
-    else if (p.section == 4) { c.textLabel.text = @"AniFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
+    else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+    else if (p.section == SecAbout) { c.textLabel.text = @"AniFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.row == 2) {
         c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         AFStyleCell(c);
@@ -113,13 +117,14 @@
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    if (p.section == 0) {
+    if (p.section == SecTheme) {
         // Afterwards, because this rebuilds the screen that is handling the tap.
         if (p.row != AFCurrentTheme()) dispatch_async(dispatch_get_main_queue(), ^{ AFSetTheme(p.row); });
         return;
     }
-    if (p.section == 2) { AFAskClientID(self, ^{ [self.tableView reloadData]; }); return; }
-    if (p.section != 3) return;
+    if (p.section == SecMal) { AFAskClientID(self, ^{ [self.tableView reloadData]; }); return; }
+    if (p.section == SecStream) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
+    if (p.section != SecConnection) return;
     if (p.row == 0) [self testNyaa];
     else if (p.row == 1) [self testMal];
     else if (p.row == 3) { [UIPasteboard generalPasteboard].string = _report; AFToast(@"Report copied"); }

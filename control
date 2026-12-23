@@ -1,0 +1,9 @@
+Package: app.anifeed
+Name: AniFeed
+Version: 2.0.0
+Architecture: iphoneos-arm
+Description: Follow anime series through saved Nyaa searches, and watch them while they download
+Maintainer: AniFeed
+Section: Multimedia
+Priority: optional
+Depends: firmware (>= 9.0)

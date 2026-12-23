@@ -27,7 +27,7 @@ NSString *AFExplain(NSError *e) {
         c.timeoutIntervalForRequest = 25;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"AniFeed/1.3 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"AniFeed/2.0 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;

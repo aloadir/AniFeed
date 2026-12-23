@@ -26,7 +26,7 @@
     self.navigationItem.rightBarButtonItems = @[ _follow, _filterButton ];
     _filterButton.title = AFFilterTitle([[AFItemFilterController filterNamed:@"search"] count]);
     [self category:_category];
-    [self status:@"Search for an anime, then tap a title to choose which parts to follow."];
+    [self status:@"Search for an anime. Then tap Play to watch, tap a title to follow it, or hold it to copy its magnet link."];
 }
 - (void)openFilter {
     [_bar resignFirstResponder];
@@ -96,7 +96,7 @@
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
     AFItem *i = _items[p.row];
-    [c show:i isNew:NO]; c.onCopy = ^{ AFCopyMagnet(i); };
+    [c show:i isNew:NO]; c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {

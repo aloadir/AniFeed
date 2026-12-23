@@ -1,6 +1,10 @@
-/.toolchain/
+# Made by the build
+/.theos/
+/packages/
 /obj/
-/out/
+# Made by build-libs.sh
+/lib/
+/third_party/
 __pycache__/
 *.pyc
 .DS_Store

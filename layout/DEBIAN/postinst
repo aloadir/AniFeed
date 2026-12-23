@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refresh the Home Screen icons.
+if [ -x /usr/bin/uicache ]; then su mobile -c /usr/bin/uicache 2>/dev/null || /usr/bin/uicache || true; fi
+exit 0

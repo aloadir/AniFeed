@@ -18,4 +18,5 @@ def done(h,m,classes,name):
     open(f'{out}/{name}.h','w').write(h); open(f'{out}/{name}.m','w').write(m)
 done(h,m,['AFPiece','AFItem','AFItemFilter','AFFeedParser'],'AFCore')
 done(open('../App/AFMal.h').read(),open('../App/AFMal.m').read(),['AFSeason','AFAnime','AFMalFilter'],'AFMal')
+done(open('../App/AFHistory.h').read(),open('../App/AFHistory.m').read(),['AFWatch'],'AFHistory')
 open(f'{out}/test.m','w').write(open('test.m').read())

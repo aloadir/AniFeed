@@ -169,8 +169,8 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     if (editing) [nav popViewControllerAnimated:YES];
     else {
         [nav popToRootViewControllerAnimated:NO];
-        [(UINavigationController *)tabs.viewControllers[0] popToRootViewControllerAnimated:NO];
-        tabs.selectedIndex = 0;
+        [(UINavigationController *)tabs.viewControllers[AFTabSeries] popToRootViewControllerAnimated:NO];
+        tabs.selectedIndex = AFTabSeries;
         AFToast([NSString stringWithFormat:@"Following %@", s.name]);
     }
 }
@@ -227,7 +227,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         default: {
             AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
             AFItem *i = [self rows][p.row];
-            [c show:i isNew:NO]; c.onCopy = ^{ AFCopyMagnet(i); }; c.selectionStyle = UITableViewCellSelectionStyleNone;
+            [c show:i isNew:NO]; c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); }; c.selectionStyle = UITableViewCellSelectionStyleNone;
             return c;
         }
     }

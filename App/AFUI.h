@@ -2,6 +2,14 @@
 #import "AFStore.h"
 #import "AFClient.h"
 #import "AFMalStore.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// The tabs, in the order they appear.
+enum { AFTabSeries, AFTabSearch, AFTabMal, AFTabStream, AFTabHistory, AFTabSettings };
+UITabBarController *AFTabs(void);
+void AFSelectTab(NSInteger tab);
 
 typedef NS_ENUM(NSInteger, AFTheme) { AFThemeLight, AFThemeGray, AFThemeBlack };
 extern NSString *const AFThemeChanged;
@@ -22,12 +30,13 @@ void AFToastAction(NSString *text, NSString *button, void (^tap)(void));   // st
 void AFSearchNyaa(NSString *text);                   // opens the Search tab and searches
 void AFCopyName(NSString *name, NSString *label);    // copies, then offers a Nyaa search
 void AFCopyMagnet(AFItem *item);
+void AFPlay(AFItem *item);                           // on the Stream tab; warns about formats the iPad 2 can't play
 // Action sheet anchored to a view (iPad needs an anchor).
 void AFSheet(UIViewController *vc, UIView *anchor, NSString *title, NSArray *names, void (^pick)(NSInteger i));
 void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 
 @interface AFItemCell : UITableViewCell
-@property (nonatomic, copy) void (^onCopy)(void);
+@property (nonatomic, copy) void (^onPlay)(void), (^onCopy)(void);     // the button; holding the row
 - (void)show:(AFItem *)item isNew:(BOOL)isNew;
 + (CGFloat)heightFor:(AFItem *)item width:(CGFloat)w;
 @end
@@ -56,6 +65,12 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 @end
 @interface AFMalController : UIViewController
 @end
+@interface AFStreamController : UIViewController
+@end
+@interface AFHistoryController : AFTableController
+@end
+@interface AFLogController : UIViewController
+@end
 @interface AFMalFilterController : AFTableController
 - (instancetype)initWithFilter:(AFMalFilter *)f genres:(NSArray *)genres changed:(void (^)(void))changed;
 @end
@@ -71,3 +86,6 @@ UIView *AFCountHeader(NSString *text, CGFloat width);
 void AFAskClientID(UIViewController *vc, void (^saved)(void));
 @interface AFSettingsController : AFTableController
 @end
+#ifdef __cplusplus
+}
+#endif

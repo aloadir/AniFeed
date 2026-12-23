@@ -88,7 +88,7 @@
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
     AFItem *i = _shown[p.row];
-    [c show:i isNew:[_new containsObject:i.infoHash]]; c.onCopy = ^{ AFCopyMagnet(i); };
+    [c show:i isNew:[_new containsObject:i.infoHash]]; c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
@@ -96,13 +96,14 @@
     AFItem *i = _shown[p.row];
     NSURL *magnet = [NSURL URLWithString:[i magnet] ?: @""];
     BOOL app = magnet && [[UIApplication sharedApplication] canOpenURL:magnet];
-    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Copy magnet link", @"Copy .torrent address", @"Open its Nyaa page in Safari", @"Follow another search from this title", nil];
+    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", @"Copy .torrent address", @"Open its Nyaa page in Safari", @"Follow another search from this title", nil];
     if (app) [n addObject:@"Open magnet in another app"];
     AFSheet(self, [t cellForRowAtIndexPath:p], i.title, n, ^(NSInteger k) {
-        if (k == 0) AFCopyMagnet(i);
-        else if (k == 1) { [UIPasteboard generalPasteboard].string = i.torrentURL ?: @""; AFToast(@"Address copied"); }
-        else if (k == 2) { NSURL *u = [NSURL URLWithString:i.pageURL ?: @""]; if (u) [[UIApplication sharedApplication] openURL:u]; }
-        else if (k == 3) [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:self->_s.category filter:self->_s.filter] animated:YES];
+        if (k == 0) AFPlay(i);
+        else if (k == 1) AFCopyMagnet(i);
+        else if (k == 2) { [UIPasteboard generalPasteboard].string = i.torrentURL ?: @""; AFToast(@"Address copied"); }
+        else if (k == 3) { NSURL *u = [NSURL URLWithString:i.pageURL ?: @""]; if (u) [[UIApplication sharedApplication] openURL:u]; }
+        else if (k == 4) [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:self->_s.category filter:self->_s.filter] animated:YES];
         else [[UIApplication sharedApplication] openURL:magnet];
     });
 }
